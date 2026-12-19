@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { markLessonCompleted } from "@/lib/progress";
+import {
+  markLessonCompleted,
+  readLocalLessonSteps,
+  recordLessonVisit,
+  toggleLessonProgress,
+  useProgressSlugs,
+} from "@/lib/progress";
 import type {
   AccountInfo,
   ExerciseAttemptEntry,
@@ -37,9 +43,28 @@ interface LessonPlayerProps {
   onNeedPay: () => void;
 }
 
-export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay }: LessonPlayerProps) {
+function readStepFromLocation(stepCount: number, fallback1Based = 1): number {
+  if (stepCount <= 0) return 0;
+  if (typeof window !== "undefined") {
+    const raw = new URLSearchParams(window.location.search).get("step");
+    if (raw) {
+      const parsed = Number.parseInt(raw, 10);
+      if (!Number.isNaN(parsed)) {
+        return Math.max(0, Math.min(stepCount - 1, parsed - 1));
+      }
+    }
+  }
+  return Math.max(0, Math.min(stepCount - 1, fallback1Based - 1));
+}
+
+export function LessonPlayer({ lesson, glossary, next, prev, account }: LessonPlayerProps) {
   const router = useRouter();
+  const doneSlugs = useProgressSlugs();
+  const isLessonDone = doneSlugs.includes(lesson.slug) || (account.signed_in && !!lesson.completed && doneSlugs.length === 0);
   const [stepState, setStepState] = useState({ step: 0, max: 0 });
+  const [quizState, setQuizState] = useState(
+    lesson.quiz_status ?? { attempted: 0, solved: 0, total: lesson.steps.filter((s) => !!s.exercise).length }
+  );
   const [isMobile, setIsMobile] = useState(false);
   const [tip, setTip] = useState<{ idx: number; el: HTMLElement } | null>(null);
   const [toast, setToast] = useState("");
@@ -77,7 +102,14 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
   }, []);
 
   useEffect(() => {
-    setStepState({ step: 0, max: 0 });
+    const fallbackStep = account.signed_in
+      ? lesson.last_step ?? 1
+      : readLocalLessonSteps()[lesson.slug] ?? 1;
+    const initial = readStepFromLocation(lesson.steps.length, fallbackStep);
+    setStepState({ step: initial, max: initial });
+    setQuizState(
+      lesson.quiz_status ?? { attempted: 0, solved: 0, total: lesson.steps.filter((s) => !!s.exercise).length }
+    );
     setTip(null);
     setAiAnswer("");
     setCopied(false);
@@ -106,7 +138,34 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
         })
         .catch(() => {});
     }
-  }, [lesson.slug, account.signed_in]);
+  }, [lesson.slug, lesson.steps.length, lesson.last_step, lesson.quiz_status, lesson.steps, account.signed_in]);
+
+  useEffect(() => {
+    recordLessonVisit(
+      {
+        slug: lesson.slug,
+        title: lesson.title,
+        part_slug: lesson.part_slug,
+        part_title: lesson.part_title,
+        total_steps: lesson.steps.length,
+      },
+      stepState.step + 1,
+      account.signed_in
+    );
+  }, [lesson.slug, lesson.title, lesson.part_slug, lesson.part_title, lesson.steps.length, stepState.step, account.signed_in]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const target = readStepFromLocation(lesson.steps.length);
+      setStepState((prevState) => ({
+        step: target,
+        max: Math.max(prevState.max, target),
+      }));
+      setTip(null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [lesson.steps.length]);
 
   const stepIndex = stepState.step;
   const activeStep = lesson.steps[stepIndex];
@@ -220,30 +279,36 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
   }, [lesson.steps, stepIndex]);
 
   const goStep = useCallback(
-    (target: number) => {
+    async (target: number) => {
       setTip(null);
       setCopied(false);
       if (target >= lesson.steps.length) {
-        markLessonCompleted(lesson.slug, account.signed_in);
+        await markLessonCompleted(lesson.slug, account.signed_in);
         if (next) {
-          if (next.locked) {
-            onNeedPay();
-          } else {
-            router.push(`/learn/${next.slug}`);
-          }
+          router.push(`/learn/${next.slug}`);
           return;
         }
-        setToast("Lesson complete.");
+        setToast("Lesson complete ✓");
         setTimeout(() => setToast(""), 2200);
         return;
       }
       const clamped = Math.max(0, target);
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        if (clamped > 0) url.searchParams.set("step", String(clamped + 1));
+        else url.searchParams.delete("step");
+        const nextHref = `${url.pathname}${url.search}${url.hash}`;
+        const curHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextHref !== curHref) {
+          window.history.pushState(null, "", nextHref);
+        }
+      }
       setStepState((prevState) => ({
         step: clamped,
         max: Math.max(prevState.max, clamped),
       }));
     },
-    [lesson.steps.length, lesson.slug, account.signed_in, next, onNeedPay, router]
+    [lesson.steps.length, lesson.slug, account.signed_in, next, router]
   );
 
   async function handleCopyCode(snippet: string) {
@@ -287,6 +352,15 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
           persisted: { selected_answer: String(selectedIdx), is_correct: res.correct },
         },
       }));
+      if (res.lesson_quiz) {
+        setQuizState(res.lesson_quiz);
+      } else {
+        setQuizState((q) => ({
+          attempted: Math.max(q.attempted, 1),
+          solved: res.correct ? Math.max(q.solved, 1) : q.solved,
+          total: q.total,
+        }));
+      }
       setToast(res.correct ? "Correct! ✓" : "Not quite — review the feedback.");
       setTimeout(() => setToast(""), 2000);
     } catch (err) {
@@ -315,8 +389,7 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
         const dest = e.key === "ArrowDown" ? next : prev;
         if (!dest) return;
         e.preventDefault();
-        if (dest.locked) onNeedPay();
-        else router.push(`/learn/${dest.slug}`);
+        router.push(`/learn/${dest.slug}`);
       }
     };
 
@@ -342,7 +415,7 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
       document.removeEventListener("scroll", onScrollOrResize, true);
       window.removeEventListener("resize", onScrollOrResize);
     };
-  }, [goStep, stepIndex, lesson.steps.length, next, prev, onNeedPay, router]);
+  }, [goStep, stepIndex, lesson.steps.length, next, prev, router]);
 
   useLayoutEffect(() => {
     const box = tipRef.current;
@@ -410,12 +483,64 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
   return (
     <>
       <main className="lesson-main">
+        <nav
+          aria-label="Lesson breadcrumb"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 6,
+            fontSize: 11.5,
+            color: "var(--mut)",
+            marginBottom: 4,
+          }}
+        >
+          <Link href="/curriculum" style={{ color: "var(--acc)", textDecoration: "underline" }}>
+            Curriculum
+          </Link>
+          <span>/</span>
+          <Link href={`/curriculum/${lesson.part_slug}`} style={{ color: "var(--acc)", textDecoration: "underline" }}>
+            {lesson.part_title}
+          </Link>
+          {lesson.chapter_title && lesson.chapter_slug && (
+            <>
+              <span>/</span>
+              <Link
+                href={`/curriculum/${lesson.part_slug}/${lesson.chapter_slug}`}
+                style={{ color: "var(--acc)", textDecoration: "underline" }}
+              >
+                {lesson.chapter_title}
+              </Link>
+            </>
+          )}
+          <span>/</span>
+          <span>{lesson.title}</span>
+        </nav>
+
         <div className="lrow">
           <div>
             <h1>{lesson.title}</h1>
             {!useMobileSvg && <p className="lsub">{lesson.sub}</p>}
           </div>
           <div className="pills">
+            <button
+              type="button"
+              className={`pill ${isLessonDone ? "g" : ""}`}
+              style={{ cursor: "pointer", fontFamily: "var(--mono)" }}
+              aria-pressed={isLessonDone}
+              onClick={() => {
+                toggleLessonProgress(lesson.slug, account.signed_in);
+                setToast(isLessonDone ? "Marked incomplete" : "Lesson completed ✓");
+                setTimeout(() => setToast(""), 1600);
+              }}
+            >
+              {isLessonDone ? "Completed ✓" : "Mark complete"}
+            </button>
+            {quizState.total > 0 && (
+              <span className={`pill ${quizState.solved >= quizState.total ? "g" : ""}`}>
+                Quiz {quizState.solved}/{quizState.total}
+              </span>
+            )}
             <span className="pill">{lesson.duration_minutes} min</span>
             <span className={`pill ${diffClass}`}>{lesson.difficulty}</span>
             <span className="pill v">{lesson.steps.length} steps</span>
@@ -653,6 +778,35 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
               <div style={{ marginTop: 8, textAlign: "center", fontSize: 11, color: "var(--mut)" }}>
                 ← → change step · ↑ ↓ change lesson
               </div>
+
+              {(prev || next) && (
+                <nav
+                  aria-label="Previous and next lesson"
+                  style={{
+                    marginTop: 10,
+                    paddingTop: 10,
+                    borderTop: "1px dashed var(--line)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    fontSize: 11.5,
+                  }}
+                >
+                  {prev ? (
+                    <Link href={`/learn/${prev.slug}`} style={{ color: "var(--acc)" }}>
+                      ← {prev.title}
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                  {next && (
+                    <Link href={`/learn/${next.slug}`} style={{ color: "var(--acc)", marginLeft: "auto" }}>
+                      {next.title} →
+                    </Link>
+                  )}
+                </nav>
+              )}
             </div>
 
             <div className="card learn">
@@ -668,6 +822,69 @@ export function LessonPlayer({ lesson, glossary, next, prev, account, onNeedPay 
                 })}
               </ul>
             </div>
+
+            {((lesson.prerequisites?.length ?? 0) > 0 ||
+              (lesson.practical_applications?.length ?? 0) > 0 ||
+              (lesson.common_mistakes?.length ?? 0) > 0 ||
+              (lesson.related?.length ?? 0) > 0) && (
+              <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {lesson.prerequisites && lesson.prerequisites.length > 0 && (
+                  <div>
+                    <h4 style={{ margin: "0 0 6px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                      Prerequisites
+                    </h4>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {lesson.prerequisites.map((pr) => (
+                        <Link key={pr.slug} href={`/learn/${pr.slug}`} className="pill" style={{ fontSize: 11 }}>
+                          {pr.title}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {lesson.practical_applications && lesson.practical_applications.length > 0 && (
+                  <div>
+                    <h4 style={{ margin: "0 0 4px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                      Practical Uses
+                    </h4>
+                    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: "var(--mut)", lineHeight: 1.5 }}>
+                      {lesson.practical_applications.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {lesson.common_mistakes && lesson.common_mistakes.length > 0 && (
+                  <div>
+                    <h4 style={{ margin: "0 0 4px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                      Common Pitfalls
+                    </h4>
+                    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: "var(--mut)", lineHeight: 1.5 }}>
+                      {lesson.common_mistakes.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {lesson.related && lesson.related.length > 0 && (
+                  <div>
+                    <h4 style={{ margin: "0 0 6px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                      Related Lessons
+                    </h4>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                      {lesson.related.map((rl) => (
+                        <Link key={rl.slug} href={`/learn/${rl.slug}`} style={{ color: "var(--acc)" }}>
+                          → {rl.title}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
 

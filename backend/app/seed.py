@@ -1,13 +1,14 @@
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
-from .curriculum_catalog import build_curriculum_records
+from .curriculum_catalog import build_curriculum_records, build_topic_records
 from .glossary_catalog import build_glossary_records
 from .models import (
     Entitlement,
     GlossaryEntry,
     LessonNote,
     LessonRecord,
+    TopicRecord,
     UploadedFile,
     User,
     UserProgress,
@@ -43,6 +44,18 @@ def seed_database(db: Session) -> dict[str, int]:
         if rec["slug"] not in existing_glossary:
             db.add(GlossaryEntry(**rec))
             glossary_added += 1
+    db.flush()
+
+    topic_records = build_topic_records()
+    existing_topics = {t.part_slug: t for t in db.query(TopicRecord).all()}
+    for trec in topic_records:
+        existing_t = existing_topics.get(trec["part_slug"])
+        if existing_t is None:
+            db.add(TopicRecord(**trec))
+        else:
+            for key, value in trec.items():
+                if getattr(existing_t, key) != value:
+                    setattr(existing_t, key, value)
     db.flush()
 
     lesson_records = build_curriculum_records(glossary_records)

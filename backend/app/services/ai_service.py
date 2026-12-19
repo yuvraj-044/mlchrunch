@@ -150,7 +150,8 @@ class AiService:
             sections.append(f"### Grounded Context: {selected.title} ({selected.difficulty})")
             sections.append(selected.summary)
             for s in selected.steps[:3]:
-                sections.append(f"- **{s['title']}**: {s['key']} *(Interview angle: {s['interview']})*")
+                iv_note = f" *(Interview angle: {s['interview']})*" if s.get("interview") else ""
+                sections.append(f"- **{s['title']}**: {s['key']}{iv_note}")
             citations.append({"type": "lesson", "slug": selected.slug, "title": selected.title})
         elif top_lessons:
             sections.append("### Relevant Curriculum Lessons")

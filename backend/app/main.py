@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal, engine, ensure_schema_columns
 from .routers import ai, auth, billing, curriculum, glossary, health, integrations, jobs, progress, workspaces
 from .seed import seed_database
 
@@ -11,6 +11,7 @@ from .seed import seed_database
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_schema_columns(engine)
     db = SessionLocal()
     try:
         seed_database(db)

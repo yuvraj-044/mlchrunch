@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import React from "react";
-import { useProgressSlugs } from "@/lib/progress";
-import type { CurriculumItem, CurriculumPart } from "@/lib/types";
+import { useLastVisited, useProgressSlugs, useQuizSummary } from "@/lib/progress";
+import type { AccountInfo, CurriculumItem, CurriculumPart, LearningProgressState } from "@/lib/types";
 import { ALL_FAQS } from "./FaqModal";
 
 const GETTING_AROUND: Array<[string, string]> = [
   ["Pick a lesson", "The course tree on the left lists every part and lesson. Click a lesson to open it."],
-  ["Walk through the steps", "Each lesson is 6 short steps. Use Next and Back, arrow keys, or click any step in the bar."],
+  ["Walk through the steps", "Each lesson is 9–10 short steps. Use Next and Back, arrow keys, or click any step in the bar."],
   ["Watch the diagram", "The animated SVG builds cumulatively as you step forward and updates live stat chips."],
-  ["Read the explanation", "Every step gives plain-English intuition, a Takeaway, and an Interview angle."],
+  ["Read the explanation", "Every step gives plain-English intuition, a Takeaway, code examples, and knowledge-check quizzes."],
   ["Tap highlighted terms", "Dotted-underlined words are glossary terms. Click one for an instant definition."],
   ["Use Workspaces & AI Tutor", "Save lesson notes, upload CSV datasets for profiling, and practice with the AI Study Tutor."],
 ];
@@ -19,23 +19,48 @@ export function WelcomeView({
   parts,
   items,
   totalLessons,
+  account,
+  serverProgress,
 }: {
   parts: CurriculumPart[];
   items: CurriculumItem[];
   totalLessons: number;
+  account: AccountInfo;
+  serverProgress?: LearningProgressState;
 }) {
-  const doneSlugs = useProgressSlugs();
-  const nextLesson =
-    doneSlugs.length > 0
-      ? items.find((l) => l.slug !== "welcome" && !doneSlugs.includes(l.slug) && !l.locked) ||
-        items.find((l) => l.slug === "how-netflix-picks-your-next-show")
-      : items.find((l) => l.slug === "how-netflix-picks-your-next-show");
+  const localDone = useProgressSlugs();
+  const localLastVisited = useLastVisited();
+  const localQuiz = useQuizSummary();
 
-  const startHref = nextLesson ? `/learn/${nextLesson.slug}` : "/learn/how-netflix-picks-your-next-show";
-  const ctaLabel =
-    doneSlugs.length > 0 && nextLesson ? `Continue with ${nextLesson.short_title} →` : "Get Started →";
+  // Strictly match authenticated DB state when signed in; otherwise use active guest storage
+  const doneSlugs = account.signed_in && localDone.length === 0 && serverProgress ? serverProgress.done : localDone;
+  const doneSet = new Set(doneSlugs);
+  const lastVisited = localLastVisited || (account.signed_in ? serverProgress?.last_visited ?? null : null);
+  const quizSummary = localQuiz || (account.signed_in ? serverProgress?.quiz_summary ?? null : null);
+
+  const countable = items.filter((l) => l.slug !== "welcome");
+  const nextUncompleted =
+    countable.find((l) => !doneSet.has(l.slug) && !l.locked) ||
+    items.find((l) => l.slug === "how-netflix-picks-your-next-show");
+
+  const resumeItem = lastVisited ? items.find((i) => i.slug === lastVisited.slug) : undefined;
+  const canResumeLast = !!(lastVisited && resumeItem && !resumeItem.locked);
+
+  const startHref = canResumeLast
+    ? `/learn/${lastVisited!.slug}${lastVisited!.step > 1 ? `?step=${lastVisited!.step}` : ""}`
+    : nextUncompleted
+      ? `/learn/${nextUncompleted.slug}`
+      : "/learn/how-netflix-picks-your-next-show";
+
+  const ctaLabel = canResumeLast
+    ? `Resume: ${lastVisited!.title} (Step ${lastVisited!.step}) →`
+    : doneSlugs.length > 0 && nextUncompleted
+      ? `Continue with ${nextUncompleted.short_title} →`
+      : "Get Started →";
 
   const mainParts = parts.filter((p) => p.part_slug !== "intro");
+  const completedCount = countable.filter((l) => doneSet.has(l.slug)).length;
+  const overallPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
   const topFaqs = ALL_FAQS.slice(0, 6);
 
   return (
@@ -107,6 +132,45 @@ export function WelcomeView({
           {ctaLabel}
         </Link>
 
+        <section className="card" aria-label="Your learning progress">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+            <h4 style={{ margin: 0, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              Your Progress
+            </h4>
+            <span style={{ fontSize: 11.5, fontWeight: 800 }}>
+              {completedCount}/{totalLessons} ({overallPct}%)
+            </span>
+          </div>
+          <div
+            style={{
+              height: 8,
+              borderRadius: 999,
+              background: "var(--panel2)",
+              border: "1px solid var(--line)",
+              overflow: "hidden",
+              marginBottom: 8,
+            }}
+          >
+            <div style={{ height: "100%", width: `${overallPct}%`, background: "var(--ok)" }} />
+          </div>
+          {canResumeLast && (
+            <div style={{ fontSize: 11.5, color: "var(--mut)", marginBottom: 6, lineHeight: 1.45 }}>
+              Last visited:{" "}
+              <Link href={startHref} style={{ color: "var(--acc)", fontWeight: 700 }}>
+                {lastVisited!.title}
+              </Link>{" "}
+              (Step {lastVisited!.step}
+              {lastVisited!.total_steps ? ` of ${lastVisited!.total_steps}` : ""})
+            </div>
+          )}
+          {quizSummary && (
+            <div style={{ fontSize: 11, color: "var(--mut)" }}>
+              Quizzes solved: <b>{quizSummary.solved_count}</b> / {quizSummary.total_exercises}
+              {quizSummary.attempted_count > 0 ? ` (${quizSummary.attempted_count} attempted)` : ""}
+            </div>
+          )}
+        </section>
+
         <section className="card">
           <h4 style={{ margin: "0 0 10px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             At a glance
@@ -133,36 +197,22 @@ export function WelcomeView({
 
         <section className="card">
           <h4 style={{ margin: "0 0 10px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-            The lesson screen
-          </h4>
-          <svg viewBox="0 0 300 180" role="img" aria-label="Schematic of the 6 lesson workspace regions" style={{ width: "100%", display: "block" }}>
-            <rect x="1" y="1" width="298" height="178" rx="9" fill="var(--panel2)" stroke="var(--ink)" strokeWidth="1.5" />
-            <rect x="8" y="8" width="54" height="164" rx="6" fill="var(--panel)" stroke="var(--ink)" strokeWidth="1.5" />
-            <rect x="14" y="24" width="42" height="12" rx="3" fill="var(--green)" stroke="var(--ink)" strokeWidth="1" />
-            <rect x="68" y="8" width="136" height="118" rx="6" fill="var(--panel)" stroke="var(--ink)" strokeWidth="1.5" />
-            <circle cx="108" cy="56" r="14" fill="var(--i-vio1)" stroke="var(--ink)" strokeWidth="1.5" />
-            <rect x="150" y="42" width="36" height="28" rx="5" fill="var(--i-org1)" stroke="var(--ink)" strokeWidth="1.5" />
-            <line x1="122" y1="56" x2="150" y2="56" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="3 3" />
-            <rect x="68" y="132" width="136" height="40" rx="6" fill="var(--panel)" stroke="var(--ink)" strokeWidth="1.5" />
-            <rect x="210" y="8" width="82" height="96" rx="6" fill="var(--panel)" stroke="var(--ink)" strokeWidth="1.5" />
-            <rect x="210" y="110" width="82" height="62" rx="6" fill="var(--panel)" stroke="var(--ink)" strokeWidth="1.5" />
-          </svg>
-          <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--mut)" }}>
-            Course tree, animated stage, step bar, explanation, glossary popovers, and notes.
-          </p>
-        </section>
-
-        <section className="card">
-          <h4 style={{ margin: "0 0 10px", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-            What is inside
+            Topics &amp; progress
           </h4>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {mainParts.map((p, i) => (
-              <Link key={p.part_slug} href={`/curriculum/${p.part_slug}`} className="pill" style={{ fontSize: 11 }}>
-                <span>{i + 1}</span>
-                <span>{p.part_title.replace(/^Part \d+: /, "")}</span>
-              </Link>
-            ))}
+            {parts.map((p, i) => {
+              const partCountable = p.lessons.filter((l) => l.slug !== "welcome");
+              const partDone = partCountable.filter((l) => doneSet.has(l.slug)).length;
+              return (
+                <Link key={p.part_slug} href={`/curriculum/${p.part_slug}`} className="pill" style={{ fontSize: 11 }}>
+                  <span>{i === 0 ? "00" : String(i).padStart(2, "0")}</span>
+                  <span>{p.part_title.replace(/^Part \d+: /, "")}</span>
+                  <span style={{ color: partDone > 0 ? "var(--ok)" : "var(--mut)", fontWeight: 700 }}>
+                    {partDone}/{partCountable.length}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </aside>

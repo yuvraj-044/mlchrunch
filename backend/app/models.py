@@ -67,6 +67,9 @@ class UserProgress(Base):
 
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     completed_slugs: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    last_visited_slug: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    last_visited_step: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    lesson_steps: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="progress")
@@ -96,6 +99,25 @@ class LessonRecord(Base):
     learn_checkpoints: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     steps: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     glossary_terms: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    prerequisite_slugs: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    related_slugs: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    practical_applications: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    common_mistakes: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+
+
+class TopicRecord(Base):
+    __tablename__ = "topics"
+
+    part_slug: Mapped[str] = mapped_column(String(120), primary_key=True)
+    part_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    part_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    introduction: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    learning_objectives: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    prerequisite_slugs: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    subtopics_meta: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    related_topic_slugs: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    practical_applications: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
 
 class GlossaryEntry(Base):

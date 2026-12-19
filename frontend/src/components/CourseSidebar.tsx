@@ -6,7 +6,7 @@ import { toggleLessonProgress, useProgressSlugs } from "@/lib/progress";
 import type { CurriculumPart } from "@/lib/types";
 
 let savedScrollTop = 0;
-let savedOpenParts: Record<number, boolean> = {};
+let savedOpenParts: Record<string, boolean> = {};
 
 interface CourseSidebarProps {
   parts: CurriculumPart[];
@@ -15,7 +15,7 @@ interface CourseSidebarProps {
   totalLessons: number;
   drawer?: boolean;
   onNavigate?: () => void;
-  onLockedClick: (slug: string) => void;
+  onLockedClick?: (slug: string) => void;
 }
 
 export function CourseSidebar({
@@ -25,10 +25,9 @@ export function CourseSidebar({
   totalLessons,
   drawer = false,
   onNavigate,
-  onLockedClick,
 }: CourseSidebarProps) {
   const [query, setQuery] = useState("");
-  const [openMap, setOpenMap] = useState<Record<number, boolean>>(savedOpenParts);
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>(savedOpenParts);
   const treeRef = useRef<HTMLDivElement>(null);
   const doneSlugs = useProgressSlugs();
 
@@ -103,15 +102,15 @@ export function CourseSidebar({
           );
           if (filtered.length === 0) return null;
 
-          const isOpen = !!needle || (openMap[pIdx] ?? (pIdx < 2 || part.part_slug === activePartSlug));
+          const isOpen = !!needle || (openMap[part.part_slug] ?? (pIdx < 2 || part.part_slug === activePartSlug));
           const partMatch = part.part_title.match(/^Part (\d+): (.*)$/);
 
-          // Group by chapter_title preserving order
-          const chapters: Array<{ name: string | null; rows: typeof filtered }> = [];
+          // Group by chapter_title preserving order using stable chapter_slug
+          const chapters: Array<{ name: string | null; slug: string | null; rows: typeof filtered }> = [];
           for (const les of filtered) {
             const last = chapters[chapters.length - 1];
             if (!last || last.name !== les.chapter_title) {
-              chapters.push({ name: les.chapter_title, rows: [les] });
+              chapters.push({ name: les.chapter_title, slug: les.chapter_slug ?? null, rows: [les] });
             } else {
               last.rows.push(les);
             }
@@ -125,7 +124,7 @@ export function CourseSidebar({
                 tabIndex={0}
                 onClick={() => {
                   setOpenMap((prev) => {
-                    const next = { ...prev, [pIdx]: !isOpen };
+                    const next = { ...prev, [part.part_slug]: !isOpen };
                     savedOpenParts = next;
                     return next;
                   });
@@ -134,7 +133,7 @@ export function CourseSidebar({
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     setOpenMap((prev) => {
-                      const next = { ...prev, [pIdx]: !isOpen };
+                      const next = { ...prev, [part.part_slug]: !isOpen };
                       savedOpenParts = next;
                       return next;
                     });
@@ -150,7 +149,24 @@ export function CourseSidebar({
                 ) : (
                   <span>{part.part_title}</span>
                 )}
-                <span className="cnt">
+                <Link
+                  href={`/curriculum/${part.part_slug}`}
+                  title={`Open ${part.part_title} topic overview`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate?.();
+                  }}
+                  style={{
+                    marginLeft: "auto",
+                    fontSize: 10,
+                    color: "var(--acc)",
+                    textDecoration: "none",
+                    padding: "1px 4px",
+                  }}
+                >
+                  ↗
+                </Link>
+                <span className="cnt" style={{ marginLeft: 4 }}>
                   {partDone}/{countable.length}
                 </span>
               </div>
@@ -158,7 +174,20 @@ export function CourseSidebar({
               <div className="pbody">
                 {chapters.map((ch) => (
                   <div key={ch.name ?? "root"}>
-                    {ch.name && <div className="ch">{ch.name}</div>}
+                    {ch.name && (
+                      ch.slug ? (
+                        <Link
+                          href={`/curriculum/${part.part_slug}/${ch.slug}`}
+                          className="ch"
+                          style={{ display: "block", textDecoration: "none", color: "inherit" }}
+                          onClick={() => onNavigate?.()}
+                        >
+                          {ch.name}
+                        </Link>
+                      ) : (
+                        <div className="ch">{ch.name}</div>
+                      )
+                    )}
                     {ch.rows.map((les) => {
                       const isWelcome = les.slug === "welcome";
                       const isDone = !les.locked && (isWelcome || doneSlugs.includes(les.slug));
@@ -169,13 +198,7 @@ export function CourseSidebar({
                           key={les.slug}
                           href={isWelcome ? "/" : `/learn/${les.slug}`}
                           className={`les ${isActive ? "active" : ""} ${isDone ? "done" : ""}`}
-                          onClick={(e) => {
-                            if (les.locked) {
-                              e.preventDefault();
-                              onNavigate?.();
-                              onLockedClick(les.slug);
-                              return;
-                            }
+                          onClick={() => {
                             onNavigate?.();
                           }}
                         >

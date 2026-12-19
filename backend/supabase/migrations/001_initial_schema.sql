@@ -40,6 +40,9 @@ create table if not exists public.payment_orders (
 create table if not exists public.user_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,
   completed_slugs jsonb not null default '[]'::jsonb,
+  last_visited_slug text,
+  last_visited_step integer not null default 1,
+  lesson_steps jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 
@@ -132,3 +135,45 @@ create table if not exists public.exercise_attempts (
 
 alter table public.exercise_attempts enable row level security;
 create policy "Users manage own exercise attempts" on public.exercise_attempts for all using (auth.uid() = user_id);
+
+-- Structured Topics & Curriculum Extensions
+create table if not exists public.topics (
+  part_slug text primary key,
+  part_title text not null,
+  part_order integer not null,
+  introduction text not null default '',
+  learning_objectives jsonb not null default '[]'::jsonb,
+  prerequisite_slugs jsonb not null default '[]'::jsonb,
+  subtopics_meta jsonb not null default '[]'::jsonb,
+  related_topic_slugs jsonb not null default '[]'::jsonb,
+  summary text not null default '',
+  practical_applications jsonb not null default '[]'::jsonb
+);
+
+create table if not exists public.lessons (
+  slug text primary key,
+  title text not null unique,
+  short_title text not null,
+  part_slug text not null,
+  part_title text not null,
+  part_order integer not null,
+  chapter_title text,
+  local_order integer not null,
+  global_order integer not null,
+  duration_minutes integer not null default 4,
+  difficulty text not null default 'Beginner',
+  is_free boolean not null default false,
+  is_published boolean not null default true,
+  summary text not null,
+  view_box text not null default '0 0 920 460',
+  mobile_view_box text not null default '0 0 400 472',
+  legend jsonb,
+  chips jsonb not null default '[]'::jsonb,
+  learn_checkpoints jsonb not null default '[]'::jsonb,
+  steps jsonb not null default '[]'::jsonb,
+  glossary_terms jsonb not null default '[]'::jsonb,
+  prerequisite_slugs jsonb not null default '[]'::jsonb,
+  related_slugs jsonb not null default '[]'::jsonb,
+  practical_applications jsonb not null default '[]'::jsonb,
+  common_mistakes jsonb not null default '[]'::jsonb
+);

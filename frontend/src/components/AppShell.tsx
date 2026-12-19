@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { apiFetch, setStoredToken } from "@/lib/api";
-import { readLocalProgress, useProgressSlugs, writeProgress } from "@/lib/progress";
+import { clearAccountProgressCache, syncProgressForAccount, useProgressSlugs } from "@/lib/progress";
 import type { AccountInfo, CurriculumPart } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { BrandLogo } from "./BrandLogo";
@@ -57,25 +57,16 @@ export function AppShell({
   }, [initialAccount]);
 
   useEffect(() => {
-    if (!account.signed_in) return;
     let cancelled = false;
-    apiFetch<{ done: string[] }>("/api/v1/progress")
-      .then((res) => {
-        if (cancelled) return;
-        if (Array.isArray(res.done) && res.done.length > 0) {
-          writeProgress(res.done, false, true);
-        } else {
-          const local = readLocalProgress();
-          if (local.length > 0) {
-            writeProgress(local, true, true);
-          }
-        }
-      })
-      .catch(() => {});
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        syncProgressForAccount(account);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [account.signed_in]);
+  }, [account]);
 
   async function refreshAccount() {
     try {
@@ -107,6 +98,7 @@ export function AppShell({
   async function handleSignOut() {
     await apiFetch("/api/v1/auth/signout", { method: "POST" }).catch(() => {});
     setStoredToken(null);
+    clearAccountProgressCache();
     setMenuOpen(false);
     setAccount({ ...account, signed_in: false, user_id: null, email: null, display_name: null, plan: "free", paid: false });
     router.refresh();

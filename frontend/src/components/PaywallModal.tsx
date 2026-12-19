@@ -34,7 +34,11 @@ export function PaywallModal({ open, onClose, account, onOpenAuth }: PaywallModa
       });
       if (res.provider === "sandbox") {
         onClose();
-        router.push(`/checkout/sandbox?session_id=${encodeURIComponent(res.session_id)}`);
+        const curPath =
+          typeof window !== "undefined" && window.location.pathname.startsWith("/learn/")
+            ? `&next=${encodeURIComponent(window.location.pathname)}`
+            : "";
+        router.push(`/checkout/sandbox?session_id=${encodeURIComponent(res.session_id)}${curPath}`);
       } else {
         window.location.href = res.checkout_url;
       }

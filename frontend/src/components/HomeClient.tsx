@@ -14,11 +14,13 @@ export function HomeClient({ curriculum }: { curriculum: CurriculumResponse }) {
       activeSlug="welcome"
       welcomeMode
     >
-      {() => (
+      {({ account }) => (
         <WelcomeView
           parts={curriculum.parts}
           items={curriculum.items}
           totalLessons={curriculum.total_lessons}
+          account={account}
+          serverProgress={curriculum.progress}
         />
       )}
     </AppShell>

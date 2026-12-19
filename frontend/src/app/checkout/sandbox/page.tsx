@@ -10,6 +10,8 @@ function SandboxCheckoutBody() {
   const params = useSearchParams();
   const router = useRouter();
   const sessionId = params.get("session_id") || "";
+  const rawNext = params.get("next") || "";
+  const nextPath = rawNext.startsWith("/learn/") ? rawNext : "/learn/statistics-for-ml-expectation-variance-clt-mle";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -24,7 +26,7 @@ function SandboxCheckoutBody() {
       });
       setDone(true);
       setTimeout(() => {
-        router.push("/learn/statistics-for-ml-expectation-variance-clt-mle");
+        router.push(nextPath);
         router.refresh();
       }, 800);
     } catch (err) {

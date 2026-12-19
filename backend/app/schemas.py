@@ -39,7 +39,14 @@ class ProfileUpdateRequest(BaseModel):
 
 
 class ProgressUpdateRequest(BaseModel):
-    done: list[str] = Field(default_factory=list, max_length=200)
+    done: Optional[list[str]] = Field(default=None, max_length=200)
+    last_visited_slug: Optional[str] = Field(default=None, max_length=160)
+    last_visited_step: Optional[int] = Field(default=None, ge=1, le=50)
+
+
+class VisitProgressRequest(BaseModel):
+    lesson_slug: str = Field(min_length=1, max_length=160)
+    step: int = Field(default=1, ge=1, le=50)
 
 
 class CheckoutCreateResponse(BaseModel):
@@ -117,3 +124,4 @@ class ExerciseCheckResponse(BaseModel):
     expected_index: Optional[int] = None
     explanation: str
     saved: bool = False
+    lesson_quiz: Optional[dict[str, int]] = None

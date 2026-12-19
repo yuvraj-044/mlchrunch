@@ -24,3 +24,11 @@
 | F18 | Lesson Screen Responsive 3-Pane / Tablet / Mobile Fixed-Bottom Upgrade | Phase 2 Spec | Complete | Complete | Complete | N/A | N/A | Passed | `VERIFIED` |
 | F19 | Code Presentation Blocks (`<code>` pills + `.code-block` Copy Action) | Phase 2 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
 | F20 | Interactive Lesson Exercises (`POST /exercise/check`, `GET /exercise/attempts`) | Phase 2 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F21 | Complete Topic Hub Pages (`TopicRecord`: Intro, Objectives, Prereqs, Subtopics, Apps, Summary, Related) | Phase 4 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F22 | Complete 110-Lesson / 1,083-Step Clean-Room Curriculum Content (`111` MCQs, `109` Code Blocks, 8 SVG Families) | Phase 4 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F23 | Chapter-Sibling Related Navigation Fix, Lesson Prerequisites & Pitfalls Cards | Phase 4 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F24 | Dedicated Subtopic Routes (`/curriculum/[part]/[subtopic]`, Prev/Next Subtopic & Topic Nav) | Phase 5 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F25 | Lesson & Locked-Outline Breadcrumbs, Sidebar Topic/Subtopic Links & `?step=` URL/History Sync | Phase 5 Spec | Complete | Complete | Complete | N/A | N/A | Passed | `VERIFIED` |
+| F26 | Branded 404 Page (`not-found.tsx`), `/learn/welcome` Redirect & Strict API 404 Validation | Phase 5 Spec | Complete | Complete | Complete | N/A | N/A | Passed | `VERIFIED` |
+| F27 | Real Topic/Subtopic Progress Rollups, Last-Visited Step Persistence & Resume Dashboard | Phase 6 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F28 | User-Scoped Account Isolation (`OWNER_KEY` + Sign-Out Cache Wipe) & End-to-End Learning Flow | Phase 6 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |

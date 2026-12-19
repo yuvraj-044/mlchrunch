@@ -1,13 +1,21 @@
 # Implementation Status
 
 **Last Updated:** 2026-12-20  
-**Current Phase:** Phase 2 Complete — Upgraded Lesson Screen (`F01`–`F20`) implemented and verified end-to-end; flagship lessons upgraded before bulk 110-lesson curriculum authoring.
+**Current Phase:** Phase 4 Complete — Full Curriculum Implementation (`13` Topics / `Intro + Part 1..12`, `110` countable lessons + `Welcome`, `1,083` steps, `111` interactive MCQs, `109` code snippets, `725` learning objectives) built, seeded in SQLite/Supabase schema, wired to UI, and verified end-to-end.
 
 ## Implemented Components
-- **Backend (`backend/`):** Python 3.14 + FastAPI + SQLAlchemy + Pydantic + PyJWT, serving 111 seeded curriculum entries (`110` countable lessons + `Welcome`), `96` glossary entries across `0-9` and `A`–`Z`, idempotent lesson-record upsert syncing (`seed_database`), 2 demo accounts (`demo_free@byteml.dev`, `demo_pro@byteml.dev`), sample workspace & CSV dataset, answer-stripped exercise endpoints (`POST /api/v1/lessons/{slug}/exercise/check`, `GET /api/v1/lessons/{slug}/exercise/attempts`) persisted in `exercise_attempts`, SMIL/cumulative SVG templates (`diagram_templates.py`), and configurable AI providers (`local-rag`, `huggingface`, `openai-compatible`).
-- **Database Migration (`backend/supabase/migrations/001_initial_schema.sql`):** Production PostgreSQL + Row-Level Security schema including `public.exercise_attempts` alongside zero-config local SQLite (`backend/data/byteml.db`).
-- **Frontend (`frontend/`):** Next.js `16.5.3` (App Router + Turbopack) + React `19.3.1` + TypeScript `5.9.3` + Tailwind CSS v4, implementing exact `LESSON_LAYOUT_REFERENCE.md` desktop (`272px minmax(0,1fr) 330px`), tablet (`<= 1180px`), and mobile (`<= 800px`) layouts, framed `main.lesson-main`, horizontal stepper connectors, `Explain | AI Tutor | Notes` panel tabs, `.code-block` with copy feedback, interactive `.exercise-box` evaluation & history restore, `.kw` glossary `#tip` popover, and responsive mobile drawer controls.
+- **Backend (`backend/`):** Python 3.14 + FastAPI + SQLAlchemy + Pydantic + PyJWT:
+  - Modular clean-room curriculum content registry under `backend/app/curriculum_data/` (`topics_catalog.py` + `part_00`..`part_11_12`, zero `_generate_generic_lesson` placeholders remaining).
+  - `TopicRecord` (`topics` table) + enriched `LessonRecord` (`lessons` table with `prerequisite_slugs`, `related_slugs`, `practical_applications`, `common_mistakes`) synced idempotently via `seed_database` and safe local SQLite schema auto-migration (`ensure_schema_columns`).
+  - `8` cumulative SVG diagram families (`scatter`, `prob`, `tree`, `neural`, `matrix`, `attention`, `gpu`, `pipeline`) supporting `9–10` progressive stages (`diagram_templates.py`).
+  - Chapter-sibling `related` link filtering (excluding `self`, `prev`, and `next`) plus `prerequisites`, `related`, `practical_applications`, and `common_mistakes` returned on both unlocked lessons and locked previews (`routers/curriculum.py`).
+  - `97` glossary entries across `0-9` and `A`–`Z`, answer-stripped exercise validation (`POST /api/v1/lessons/{slug}/exercise/check`), persistent attempt tracking, workspaces, dataset profiling, jobs, and AI tutor (`local-rag`, `huggingface`, `openai-compatible`).
+- **Database Migration (`backend/supabase/migrations/001_initial_schema.sql`):** Production PostgreSQL + Row-Level Security schema covering `public.topics`, `public.lessons`, `public.exercise_attempts`, and user workspace tables alongside zero-config local SQLite (`backend/data/byteml.db`).
+- **Frontend (`frontend/`):** Next.js `16.5.3` (App Router + Turbopack) + React `19.3.1` + TypeScript `5.9.3` + Tailwind CSS v4:
+  - Upgraded `/curriculum` index and `/curriculum/[part]` Topic Hub pages displaying Topic Introduction, Learning Objectives, Prerequisites, Subtopic hierarchy & descriptions, Practical Applications, Summary, and Related Topics.
+  - Upgraded `LessonPlayer` and `LessonClient` showing Prerequisites, Practical Uses, Common Pitfalls, and Related Lessons alongside responsive interactive SVG stages, `.code-block` copy snippets, backend-checked `.exercise` MCQs, `.kw` glossary `#tip` popovers, AI Tutor, and Study Notes.
 
-## Completed vs Remaining Scope (Before Full Curriculum Phase)
-- **Completed:** Full lesson screen architecture, responsive breakpoints, diagram animation primitives (`.fade`, `.pop`, `.dash`, SMIL `<animateMotion>`), code block presentation + clipboard copy, backend-evaluated exercises + DB persistence, and flagship upgraded lessons (`linear-regression`, `how-netflix-picks-your-next-show`, `regularization-l1-l2-ridge-lasso`).
-- **Remaining:** Bulk authoring of rich step-by-step domain content and exercises across the remaining 107 generic lessons in the 110-lesson curriculum (explicitly deferred until Lesson Screen Phase 2 verification passed).
+## Verification Status
+- `cd backend && uv run pytest -v`: **10 passed** (including full `curriculum_manifest.json` parity check across all `13` topics, `110` lessons, and `1,083` steps).
+- `cd frontend && pnpm run typecheck && pnpm run build`: **Passed** cleanly with zero TypeScript or Next.js build errors.
+- Live browser checks (`capture_browser_scenario` on `1280x800` desktop & `390x844` mobile) across `/login`, `/curriculum`, `/curriculum/large-language-models`, `/learn/how-chatgpt-answers-you`, `/learn/vectors-and-matrices`, and `/learn/design-a-chatgpt-style-rag-chatbot`: **0 console/page errors**.
