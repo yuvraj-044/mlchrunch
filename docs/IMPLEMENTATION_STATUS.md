@@ -1,13 +1,9 @@
 # Implementation Status
 
 **Last Updated:** 2026-12-19  
-**Current Phase:** Phase 1 Complete → Transitioning to Phase 2 (Backend & Database Foundation)
+**Current Phase:** Complete — All 17 features (`F01`–`F17`) implemented and verified end-to-end.
 
-## Summary
-- **Research & Specs:** Completed in `docs/investigation-report.md`, `docs/implementation-spec.md`, and `mlcrunch-research/`.
-- **Planning & Tracking:** `docs/BUILD_ROADMAP.md` and `docs/FEATURE_TRACKER.md` initialized (17 tracked features: F01–F17).
-- **Application Code:** Not yet scaffolded (`frontend/` and `backend/` will be created next).
-
-## Environment Notes
-- `node v24.19.0`, `npm 11.17.0`, `pnpm 10.33.2`, `python3 3.14.5`, `uv 0.13.6`, `sqlite3 3.54.0` available locally.
-- `psql` and `docker` are not installed locally; backend will support PostgreSQL/Supabase via `DATABASE_URL` and default to local SQLite (`backend/data/byteml.db`) for immediate full-stack execution and testing.
+## Implemented Components
+- **Backend (`backend/`):** Python 3.14 + FastAPI (`0.168.3`) + SQLAlchemy (`2.1.10`) + Pydantic (`2.14.4`) + PyJWT (`2.15.1`), serving 111 seeded curriculum entries (`110` countable lessons + `Welcome`), `96` glossary entries across `0-9` and `A`–`Z`, 2 demo accounts (`demo_free@byteml.dev`, `demo_pro@byteml.dev`), sample workspace & CSV dataset, REST APIs, background job runner, Stripe + sandbox checkout, and configurable AI providers (`local-rag`, `huggingface`, `openai-compatible`).
+- **Database Migration (`backend/supabase/migrations/001_initial_schema.sql`):** Production PostgreSQL + Row-Level Security schema for Supabase deployment alongside zero-config local SQLite (`backend/data/byteml.db`).
+- **Frontend (`frontend/`):** Next.js `16.5.3` (App Router + Turbopack) + React `19.3.1` + TypeScript `5.9.3` + Tailwind CSS v4 (`4.3.5`), implementing all 18 routes cleanly with zero TypeScript, build, console, or runtime errors.
