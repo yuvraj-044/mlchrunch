@@ -1,0 +1,41 @@
+# MLCrunch vs. ByteML — Lesson Screen Gap Analysis
+
+Detailed comparison between `https://mlcrunch.app/learn/[slug]` and the current ByteML implementation (`frontend/src/components/LessonPlayer.tsx`, `AppShell.tsx`, `CourseSidebar.tsx`, `globals.css`, `backend/app/diagram_templates.py`, `curriculum_catalog.py`).
+
+---
+
+## 1. Visual & Layout Gaps
+
+| Dimension | MLCrunch Reference | Current ByteML Implementation | Gap & Required Upgrade |
+| :--- | :--- | :--- | :--- |
+| **Topbar Purity** | Minimal distraction-free bar (`Brand` + `Progress` + `FAQs` + `Theme` + `Auth`). | Extra 6 nav pills (`Learn`, `Curriculum`, `Glossary`, `Workspace`, `AI Tutor`, `History`) crowd the lesson header. | Keep workspace/AI links accessible cleanly (e.g. compact dropdown or `/` nav) without cluttering the lesson topbar, or make topbar responsive cleanly so lesson workspace feels focused. |
+| **3-Column Proportions** | `272px minmax(0, 1fr) 330px` (`padding: 12px`, `gap: 12px`). Main container has `background: var(--panel); border: 1px solid var(--line); border-radius: 16px;`. | `272px minmax(0, 1fr) 360px` (`padding: 14px 18px`); `<main>` has no outer card border/panel framing around title + canvas + stepper. | Match `272px minmax(0, 1fr) 330px` proportions and wrap `<main>` in the crisp rounded `var(--panel)` container. |
+| **Tablet Breakpoint (`<= 1180px`)** | Sidebar shrinks to `230px`, `#side` spans `1 / -1` below, `main` gets `calc(100vh - 80px)`. | ByteML has `<= 1024px` (`240px 1fr`), `#side` confined to column 2 (`grid-column: 2`), leaving wasted empty space under sidebar! | Adopt exact `<= 1180px` rule with `#side { grid-column: 1 / -1 }`. |
+| **Mobile Layout (`<= 800px`)** | Fixed bottom `.nav` (`Back`/`Next` bar with safe-area padding), single nowrap `.chips` row (`flex: 1 1 0`), JS-fitted `#svgwrap` height using `vbM`/`svgM`, horizontal `.stepper` with per-step connector lines, hidden `.sub`/`.legend`/`.kbd`. | ByteML has no fixed bottom mobile nav bar, does not shrink `.chips` into a 1-row grid on mobile, does not compute viewport-fitted `#svgwrap` height, and does not draw stepper connector lines. | Implement full mobile layout rules (`<= 800px`) including fixed bottom `.nav`, `flex: 1 1 0` nowrap `.chips`, dynamic `#svgwrap` height fitting, and `.steps` connectors. |
+| **Canvas Styling** | `2px solid var(--ink)` border, `3px 4px 0 var(--shc)` shadow, `9%` `--acc` warm tint over `--dia` with `7%` `--ink` diagonal grid. | `1.5px` border, `var(--shadow)`, flat `--dia` without warm tint. | Upgrade `.canvas` border, shadow, and `color-mix` warm grid tint. |
+| **Takeaway & Interview Tints** | Soft `16%` `--vio` / `14%` `--acc` `color-mix` over `--panel` (high contrast in both light & dark modes). | Solid `--i-vio0` / `--i-org0` fills (looks slightly heavy in dark mode, lacks `display: flex` spacing). | Switch `.note.key` and `.note.iv` to soft `color-mix` tints and `13px / 1.55` typography. |
+| **Stepper Strip** | Continuous horizontal connector line (`.steps:before`), equal-width `flex: 1 1 0` step buttons on desktop, `26×26px` bordered squares with `2px` shadow on `.cur`. | No connecting line; `min-width: 72px` causes uneven spacing/overflow even on desktop with 6–10 steps. | Add `.steps:before` / mobile `.st:before` connector lines and `flex: 1 1 0` desktop distribution. |
+| **You'll Learn Checkboxes** | Styled CSS `:before` squares (`15×15px`, rounded `4px`, green fill + `✓` on `.on`). | Raw Unicode `☑` / `☐` characters inside flex spans. | Replace Unicode glyphs with crisp CSS checkbox squares matching the tactile design system. |
+
+---
+
+## 2. Content, Diagram & Pedagogical Gaps
+
+| Dimension | MLCrunch Reference | Current ByteML Implementation | Gap & Required Upgrade |
+| :--- | :--- | :--- | :--- |
+| **Step Depth & Diversity** | `9–10` steps per free lesson; diverse tags (`Concept`, `Math`, `Pitfall`, `Diagnosis`, `Variant`, `Code idea`, `Result`, `Recap`, and domain-specific case-study tags). | Only `2` custom lessons (`Linear Regression`, `Netflix`) have 6 steps; remaining `108` lessons use a single 6-step generic template (`Problem`, `Intuition`, `Mechanism`, `Math & Loss`, `Scale`, `Interview`). | Expand all free/flagship lessons (and enrich category-wide lessons) to `8–10` tailored, non-generic steps with accurate domain tags (`Pitfall`, `Diagnosis`, `Code idea`, `Math`, etc.). |
+| **Inline Code Formatting** | Equations, arrays, hyperparameters, and formulas formatted with styled `<code>` pills (e.g. `<code>[2, 3]</code>`, `<code>price = 100 × size + 50</code>`). | Plain unformatted text inside `<p>` (`y_hat = w * x + b`). | Style `.card code` (`panel2` background, `1px solid var(--line)`, `6px` radius) and format equations/vectors/code expressions with `<code>` throughout lesson prose. |
+| **Diagram Richness & Specificity** | Every step adds bespoke visual elements: isometric 3D system blocks, dual-axis plots with residual squares, loss parabolas, matrix product grids, animated `<animateMotion>` data packets, and crisp pill-label annotations. | `diagram_templates.py` has only 4 coarse templates (`scatter`, `neural`, `matrix`, `pipeline`) that reuse identical boxes/dots across dozens of unrelated lessons, and has no SMIL `<animateMotion>` or bespoke plots for `Vectors`, `Splits`, `Metrics`, `Regularization`, `ChatGPT`, `Uber`. | Build rich, clean-room SVG diagram builders for each lesson archetype (isometric system pipelines, 2D vector geometry + matrix multiplication grids, train/val/test split bars, residual/RMSE/R² diagnostic plots, L1 diamond vs L2 circle constraint geometry, token/attention flows, etc.) + `<animateMotion>` signal packets. |
+| **Stat Chips Relevance** | `5` concrete, quantitative domain chips per lesson (e.g. `Tokens 5`, `Vocabulary ~100k`, `Layers ~100`, `Next token`, `Speed` or `MAE`, `RMSE`, `R²`, `Adj. R²`, `MAPE`). | Generic placeholder labels (`Module`, `Mechanism`, `Key Metric`, `Complexity`) on 108/110 lessons. | Author concrete, numerical domain-specific `chips` for lessons across all parts. |
+| **Glossary Popover (`#tip`)** | `cursor: help`, `290px` compact popover with `<code>` support inside definitions, closes cleanly, does NOT force external link clutter unless needed. | `cursor: pointer`, `300px`, includes `"Open in Glossary ->"` link; glossary matcher only links `96` terms vs MLCrunch's `824` context-scoped terms. | Expand ByteML's original glossary corpus (especially lesson-scoped terms for all free & core chapters) and polish `#tip` typography, `<code>` styling, and `cursor: help`. |
+
+---
+
+## 3. Interaction & State Behavior Gaps
+
+| Behavior | MLCrunch Reference | Current ByteML Implementation | Gap & Required Upgrade |
+| :--- | :--- | :--- | :--- |
+| **Lesson Completion -> Next Lesson** | Clicking `Finish lesson →` marks current lesson done and navigates to `next` (or opens Sign-In/Paywall if `next.locked`, or shows `Lesson complete.` toast if last lesson). | Implemented similarly! However, ByteML stores slugs in `localStorage["done"]`, while sidebar `CourseSidebar` highlights active dot with `radial-gradient` missing in ByteML CSS. | Add `.les.active .bul` orange radial-dot indicator in `globals.css` and ensure smooth completion transitions + toast styling (`bottom: 24px; left: 50%; transform: translate(-50%)`). |
+| **Progress Pill Responsive Collapse** | Below `760px` hides text labels keeping `60px` progress bar; hides completely `<= 520px`. | ByteML hides entire `.ppill` at `<= 800px`. | Match responsive `.ppill` behavior (`760px` compact bar, `520px` hidden). |
+| **Lesson-Scoped AI & Notes Integration** | Not present on MLCrunch (ByteML extension). | Currently sits permanently as a 3rd card inside `#side`, adding vertical clutter on desktop/mobile lesson views. | Keep ByteML's AI Tutor & Notes accessible inside `#side` cleanly as a compact collapsed action pill/drawer or toggleable tab so the core lesson screen (`Step Card` + `You'll learn`) stays uncluttered by default! |
+| **Hard Refresh Behavior** | `step` resets to `0` on full page reload (`useState`), while `done` & `theme` persist. | Same (`useState({ step: 0, max: 0 })`), `done` & `theme` persist. | Optional enhancement: preserve `?step=` URL query or `sessionStorage` per-lesson step if desired, or keep clean reset matching reference. |

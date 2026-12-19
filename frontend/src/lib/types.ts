@@ -48,6 +48,31 @@ export interface CurriculumResponse {
   items: CurriculumItem[];
 }
 
+export interface LessonCodeBlock {
+  language: string;
+  title: string;
+  snippet: string;
+}
+
+export interface LessonExercise {
+  kind: "mcq" | "text";
+  prompt: string;
+  options: string[];
+  hint?: string;
+}
+
+export interface ExerciseCheckResponse {
+  correct: boolean;
+  expected_index: number | null;
+  explanation: string;
+  saved: boolean;
+}
+
+export interface ExerciseAttemptEntry {
+  selected_answer: string;
+  is_correct: boolean;
+}
+
 export interface LessonStep {
   name: string;
   tag: string;
@@ -55,6 +80,8 @@ export interface LessonStep {
   body: string[];
   key: string;
   interview?: string;
+  code?: LessonCodeBlock;
+  exercise?: LessonExercise;
   svg: string;
   svgM?: string;
   stats?: Record<string, string>;

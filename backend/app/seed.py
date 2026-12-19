@@ -46,12 +46,17 @@ def seed_database(db: Session) -> dict[str, int]:
     db.flush()
 
     lesson_records = build_curriculum_records(glossary_records)
-    existing_lessons = {l.slug for l in db.query(LessonRecord.slug).all()}
+    existing_lessons = {l.slug: l for l in db.query(LessonRecord).all()}
     lessons_added = 0
     for rec in lesson_records:
-        if rec["slug"] not in existing_lessons:
+        existing = existing_lessons.get(rec["slug"])
+        if existing is None:
             db.add(LessonRecord(**rec))
             lessons_added += 1
+        else:
+            for key, value in rec.items():
+                if getattr(existing, key) != value:
+                    setattr(existing, key, value)
     db.flush()
 
     users_added = 0

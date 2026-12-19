@@ -331,12 +331,16 @@ CUSTOM_LESSONS: dict[str, dict] = {
     "linear-regression": {
         "summary": "Fit a straight line to house prices: the model, squared-error loss, gradient descent, and closed-form solution.",
         "family": "scatter",
+        "view_box": "0 0 920 460",
+        "mobile_view_box": "0 0 400 472",
+        "legend": False,
         "chips": [["n", "Samples"], ["w", "Slope w"], ["b", "Intercept b"], ["rmse", "RMSE"]],
         "learn": [
             ["How linear regression maps features to continuous targets via slope and intercept", 1],
-            ["Why residuals are squared in Mean Squared Error (MSE)", 3],
-            ["How gradient descent steps down the convex loss bowl", 4],
-            ["When to use the normal equation vs iterative optimization", 5],
+            ["Why residuals are squared in Mean Squared Error (MSE)", 5],
+            ["How gradient descent steps down the convex loss bowl", 6],
+            ["When to use the normal equation vs iterative optimization", 7],
+            ["How to implement OLS and test parameter intuition in Python", 8],
         ],
         "steps": [
             {
@@ -344,8 +348,8 @@ CUSTOM_LESSONS: dict[str, dict] = {
                 "tag": "PROBLEM",
                 "title": "Predicting a continuous price from house size",
                 "body": [
-                    "Suppose we record historical sales of 8 homes, plotting square footage on the horizontal axis and sale price on the vertical axis.",
-                    "Because larger homes tend to command higher prices, we want a mathematical regression rule that estimates price for an unseen house size."
+                    "Suppose we record historical sales of 8 homes, plotting square footage <code>x</code> on the horizontal axis and sale price <code>y</code> on the vertical axis.",
+                    "Because larger homes tend to command higher prices, we want a continuous regression rule instead of discrete buckets."
                 ],
                 "key": "Regression learns a continuous numeric mapping from input features to a real-valued target.",
                 "interview": "Clarify regression (continuous outputs) vs classification (discrete labels) before selecting loss metrics.",
@@ -356,10 +360,10 @@ CUSTOM_LESSONS: dict[str, dict] = {
                 "tag": "CONCEPT",
                 "title": "Every (w, b) pair defines a candidate line",
                 "body": [
-                    "A 1D linear model predicts y_hat = w * x + b, where slope w controls steepness and intercept b sets the baseline when x = 0.",
-                    "Infinite candidate lines cross the scatter plot—training means choosing the pair (w, b) that matches the observed data best."
+                    "A 1D linear model predicts <code>y_hat = w * x + b</code>, where slope <code>w</code> controls steepness and intercept <code>b</code> sets the baseline when <code>x = 0</code>.",
+                    "Infinite candidate lines cross the scatter plot—training means choosing the pair <code>(w, b)</code> that fits the observed data best."
                 ],
-                "key": "Training linear regression means finding optimal parameters w and b rather than hardcoding rules.",
+                "key": "Training linear regression means finding optimal learned parameters w and b rather than hardcoding heuristics.",
                 "interview": "Features are observed inputs; weights w and bias b are learned parameters.",
                 "stats": {},
             },
@@ -368,47 +372,106 @@ CUSTOM_LESSONS: dict[str, dict] = {
                 "tag": "MATH",
                 "title": "Interpreting slope w = 100 and intercept b = 50",
                 "body": [
-                    "With fitted parameters price = 100 * size_k + 50, every extra 1,000 square feet adds $100k to the predicted sale price.",
-                    "For a 2,500 sqft home (x = 2.5), the model predicts 100 * 2.5 + 50 = $300k."
+                    "With fitted parameters <code>price = 100 * size_k + 50</code>, every extra 1,000 square feet adds $100k to the predicted sale price.",
+                    "For a 2,500 sqft home (<code>x = 2.5</code>), the model outputs <code>100 * 2.5 + 50 = $300k</code>."
                 ],
-                "key": "Slope measures marginal sensitivity per unit change in a feature while holding others fixed.",
+                "key": "Slope measures marginal sensitivity per unit change in a feature while holding other features fixed.",
                 "interview": "In multiple regression, collinearity can destabilize individual coefficient signs even when predictions look good.",
                 "stats": {"w": "100", "b": "50"},
+                "exercise": {
+                    "kind": "mcq",
+                    "prompt": "Using price = 100 * size_k + 50 ($k), what does the model predict for a 3,200 sqft house (size_k = 3.2)?",
+                    "options": ["$270k", "$320k", "$370k", "$420k"],
+                    "correct_index": 2,
+                    "hint": "Substitute x = 3.2 into 100 * x + 50.",
+                    "explanation": "100 * 3.2 + 50 = 320 + 50 = $370k."
+                },
             },
             {
                 "name": "Residuals",
                 "tag": "MATH",
-                "title": "Measuring error with signed residuals and MSE",
+                "title": "Measuring error with signed residuals",
                 "body": [
-                    "For each observation, the residual e_i = y_i - y_hat_i is the vertical miss between actual sale price and the fitted line.",
-                    "Squaring each residual prevents positive and negative errors from cancelling out and penalizes large misses quadratically, yielding MSE = (1/N) * sum((y_i - y_hat_i)^2)."
+                    "For each home <code>i</code>, the residual <code>e_i = y_i - y_hat_i</code> is the signed vertical miss between the true sale price and the fitted line.",
+                    "Positive residuals lie above the line (under-prediction) and negative residuals lie below it (over-prediction)."
                 ],
-                "key": "MSE equals average squared error; taking its square root (RMSE) restores original dollar units.",
+                "key": "If you summed raw residuals directly, positive and negative errors would cancel out.",
+                "stats": {},
+            },
+            {
+                "name": "MSE Loss",
+                "tag": "MATH",
+                "title": "Squaring residuals creates a smooth convex objective",
+                "body": [
+                    "Mean Squared Error computes <code>MSE = (1/N) * sum((y_i - y_hat_i)^2)</code>, making every term non-negative and penalizing large misses quadratically.",
+                    "Taking the square root yields <code>RMSE = sqrt(MSE)</code> back in original dollar units."
+                ],
+                "key": "MSE equals average squared error; RMSE restores the original target units ($k).",
                 "interview": "Minimizing MSE corresponds to Maximum Likelihood Estimation under Gaussian i.i.d. residual noise.",
                 "stats": {"rmse": "$20k"},
             },
             {
-                "name": "Optimize",
+                "name": "Gradient step",
                 "tag": "SYSTEM",
-                "title": "Gradient descent vs. the normal equation",
+                "title": "Stepping down the convex MSE bowl with gradient descent",
                 "body": [
-                    "MSE forms a smooth convex bowl in parameter space. Gradient descent starts at an initial guess and steps opposite the gradient: w <- w - lr * dL/dw.",
-                    "For small feature counts d, the closed-form normal equation w = (X^T X)^(-1) X^T y solves directly in O(d^3), whereas gradient descent scales cleanly to millions of features."
+                    "Because MSE is quadratic in <code>(w, b)</code>, its loss surface is a single smooth bowl with one global minimum.",
+                    "Each step nudges parameters opposite the slope: <code>w <- w - lr * dL/dw</code> and <code>b <- b - lr * dL/db</code>."
                 ],
-                "key": "Use iterative optimization (SGD/Adam) for high-dimensional or streaming data; closed-form solvers suit small dense matrices.",
-                "interview": "Always mention feature scaling: unscaled features stretch the loss bowl into narrow ellipses and slow gradient descent.",
+                "key": "A well-tuned learning rate shrinks loss monotonically; too large a rate overshoots and diverges.",
+                "interview": "Always mention feature scaling: unscaled features stretch the bowl into narrow ellipses and slow GD.",
+                "stats": {},
+            },
+            {
+                "name": "Normal eq.",
+                "tag": "MATH",
+                "title": "Direct closed-form solution via matrix projection",
+                "body": [
+                    "Setting <code>grad_w MSE = 0</code> yields the Normal Equation: <code>w* = (X^T X)^(-1) X^T y</code>.",
+                    "It solves in one shot in <code>O(d^3)</code> without choosing a learning rate, provided <code>d</code> (features) fits comfortably in memory."
+                ],
+                "key": "Use the normal equation (or QR/SVD) for small dense matrices; use SGD/Adam when n or d is huge.",
+                "stats": {},
+                "exercise": {
+                    "kind": "mcq",
+                    "prompt": "Why does standard gradient descent often replace (X^T X)^(-1) X^T y when d = 50,000 features?",
+                    "options": [
+                        "Matrix inversion costs O(d^3) time and O(d^2) memory, which explodes at high dimension",
+                        "The normal equation only works for binary classification targets",
+                        "Gradient descent ignores outliers automatically",
+                        "The normal equation requires a learning rate schedule"
+                    ],
+                    "correct_index": 0,
+                    "hint": "Think about the cost of forming and inverting a 50,000 x 50,000 matrix.",
+                    "explanation": "Inverting X^T X scales cubically O(d^3) in feature count and quadratically in memory, whereas SGD scales linearly per step."
+                },
+            },
+            {
+                "name": "Code idea",
+                "tag": "CODE",
+                "title": "Gradient descent & Normal Equation in 14 lines of NumPy",
+                "body": [
+                    "Notice how directly the math translates into vectorized NumPy: predictions, residuals, gradients, and weight updates each take one line.",
+                    "In production libraries like scikit-learn, <code>LinearRegression</code> delegates to LAPACK SVD rather than explicit matrix inversion for numerical stability."
+                ],
+                "code": {
+                    "language": "python",
+                    "title": "linear_regression_gd.py",
+                    "snippet": "import numpy as np\n\ndef fit_gd(X, y, lr=0.05, steps=500):\n    w = np.zeros(X.shape[1])\n    b = 0.0\n    for _ in range(steps):\n        err = (X @ w + b) - y\n        w -= lr * (2 / len(y)) * (X.T @ err)\n        b -= lr * (2 / len(y)) * err.mean()\n    return w, b"
+                },
+                "key": "Vectorized dot products X @ w replace Python loops across all samples simultaneously.",
                 "stats": {},
             },
             {
                 "name": "Assumptions",
                 "tag": "RECAP",
-                "title": "Linearity, outliers, and generalization",
+                "title": "Linearity, outliers, and held-out generalization",
                 "body": [
-                    "Linear regression assumes an approximately linear relationship, independent errors, and roughly constant residual variance (homoscedasticity).",
-                    "Because squared residuals amplify extreme points, a single outlier can tilt the fitted line—evaluate on held-out data and inspect residual plots."
+                    "OLS assumes linear additive structure, independent errors, and roughly constant residual variance (homoscedasticity).",
+                    "Because squared residuals amplify extreme points, inspect residual plots and switch to Huber loss or regularization when outliers or collinearity appear."
                 ],
-                "key": "Check residual plots and switch to Huber loss or regularized models when outliers or non-linear curves appear.",
-                "interview": "Pair RMSE with MAE on skewed price targets to detect outlier-driven skew.",
+                "key": "Pair RMSE with MAE and check held-out residuals before shipping any linear model.",
+                "interview": "Mention Huber loss as a smooth bridge between L2 (MSE) sensitivity and L1 (MAE) outlier robustness.",
                 "stats": {},
             },
         ],
@@ -416,12 +479,16 @@ CUSTOM_LESSONS: dict[str, dict] = {
     "how-netflix-picks-your-next-show": {
         "summary": "Build a multi-stage recommendation pipeline from raw click events and 15,000 titles down to personalized homepage rows.",
         "family": "pipeline",
-        "chips": [["cat", "Catalog"], ["cand", "Candidates"], ["rank", "Ranked"], ["lat", "Latency"]],
+        "view_box": "0 0 920 520",
+        "mobile_view_box": "0 0 400 472",
+        "legend": [["var(--vio)", "request / flow"], ["var(--ok)", "signals / data"], ["var(--acc)", "ranking / output"]],
+        "chips": [["cat", "Catalog"], ["sig", "Signals"], ["cand", "Candidates"], ["rank", "Ranked"], ["lat", "Latency"]],
         "learn": [
             ["Why large-scale recommendation splits into retrieval and ranking stages", 1],
             ["How implicit signals (watch completion, skips) train user/item embeddings", 2],
-            ["How two-tower retrieval narrows 15,000 titles in milliseconds", 3],
-            ["How cold start and diversity re-ranking shape final homepage rows", 5],
+            ["How two-tower ANN retrieval narrows 15,000 titles in under 15 ms", 4],
+            ["How cold start, artwork personalization, and diversity re-ranking work", 6],
+            ["How online telemetry closes the continuous feedback loop", 9],
         ],
         "steps": [
             {
@@ -429,11 +496,11 @@ CUSTOM_LESSONS: dict[str, dict] = {
                 "tag": "PROBLEM",
                 "title": "15,000 titles narrowed to ~40 personalized rows",
                 "body": [
-                    "Every time a viewer opens the app, the system must select and order roughly 40 rows from a catalog of 15,000+ titles in under 200 ms.",
-                    "Scoring every title with a heavy deep model per request is too slow, so modern recommenders decompose the task into fast stages."
+                    "Every time a viewer opens the app, the system must select and order roughly 40 rows from a catalog of <code>15,000+</code> titles within a strict <code>&lt; 200 ms</code> tail-latency budget.",
+                    "Running a deep neural network across all 15,000 items for every single request would blow the latency budget immediately."
                 ],
-                "key": "Production recommendation balances relevance, diversity, and strict tail-latency budgets.",
-                "interview": "Start system design answers by framing scale (catalog size, QPS) and latency SLOs.",
+                "key": "Production recommendation decomposes into fast candidate funnel stages.",
+                "interview": "Start system design answers by framing catalog scale, QPS, and tail latency SLOs.",
                 "stats": {"cat": "15,000"},
             },
             {
@@ -441,60 +508,262 @@ CUSTOM_LESSONS: dict[str, dict] = {
                 "tag": "CONCEPT",
                 "title": "Implicit feedback outweighs sparse star ratings",
                 "body": [
-                    "Users rarely click explicit thumbs-up buttons, but every play start, completion percentage, rewind, search query, and quick abandon provides dense implicit signals.",
-                    "Positive engagement (finishing an episode) and negative friction (abandoning after 90 seconds) form training labels."
+                    "Viewers rarely submit explicit ratings, but every play start, completion percentage, rewind, search query, and quick 90-second abandon emits dense telemetry.",
+                    "Watch completion and repeat binges become strong positive labels while immediate skips signal negative fit."
                 ],
-                "key": "Watch-time completion and session retention are stronger behavioral labels than explicit ratings alone.",
-                "interview": "Address position bias: top-left thumbnails receive clicks simply by visibility unless logged with propensity.",
+                "key": "Completion rate and session retention provide 100x more training signal than thumbs-up clicks.",
+                "interview": "Call out position bias: top-left thumbnails get clicked merely by placement unless debiasing is modeled.",
+                "stats": {"sig": "Completion %"},
+            },
+            {
+                "name": "Features",
+                "tag": "SYSTEM",
+                "title": "Offline catalog vs. real-time session context",
+                "body": [
+                    "Static item metadata (genre, cast, pacing, release year) updates slowly in batch pipelines, while session context (device, time of day, last 3 plays) arrives in real time.",
+                    "Feature stores precompute embeddings offline so online serving only reads lightweight lookup keys."
+                ],
+                "key": "Splitting slow item features from fast session features keeps inference under tens of milliseconds.",
                 "stats": {},
             },
             {
-                "name": "Candidates",
+                "name": "Retrieval",
                 "tag": "SYSTEM",
                 "title": "Two-tower retrieval filters 15,000 -> 500 candidates",
                 "body": [
-                    "A user encoder maps watch history and device context into a dense vector u, while an item encoder maps title metadata into vector v.",
-                    "Approximate Nearest Neighbor (ANN) search retrieves the top 500 candidates by dot product or cosine similarity in under 15 ms."
+                    "A User Tower maps viewer history into vector <code>u</code>, while an Item Tower embeds title attributes into vector <code>v</code>.",
+                    "Approximate Nearest Neighbor (ANN / HNSW / IVF) search returns the top <code>500</code> candidates by dot product <code>u · v</code> in under 15 ms."
                 ],
-                "key": "Two-tower architectures precompute item embeddings offline so online retrieval reduces to fast vector lookup.",
-                "interview": "Contrast sparse retrieval (co-visitation, BM25) with dense two-tower embeddings for complementary recall.",
+                "key": "Precomputing all item vectors offline turns millions of comparisons into one fast ANN index lookup.",
+                "interview": "Combine dense two-tower embeddings with sparse co-visitation lists for complementary recall.",
                 "stats": {"cand": "500"},
             },
             {
                 "name": "Ranking",
                 "tag": "MATH",
-                "title": "Fine-grained multi-task scoring (500 -> 40)",
+                "title": "Multi-task scoring narrows 500 -> 40 top candidates",
                 "body": [
-                    "The ranking model inspects rich cross-features (user-genre affinity, time of day, recency, collaborative filtering scores) for the 500 candidates.",
-                    "Multi-head objectives predict P(click), expected watch duration, and long-term completion."
+                    "Once down to 500 candidates, a richer deep ranker computes explicit user-item cross features (affinity to director, binge probability, recency).",
+                    "Multi-head outputs predict <code>P(play)</code>, expected watch duration, and multi-episode retention."
                 ],
-                "key": "Heavy feature crosses run only on the small candidate funnel after retrieval.",
-                "interview": "Explain why combining short-term click probability with long-term watch-time avoids clickbait.",
+                "key": "Expensive feature crosses run only on the 500-item candidate funnel.",
+                "exercise": {
+                    "kind": "mcq",
+                    "prompt": "Why does the ranking stage score 500 retrieved candidates instead of all 15,000 catalog items?",
+                    "options": [
+                        "So heavy cross-features and multi-head neural scoring finish inside the <200 ms latency budget",
+                        "Because ANN indexes cannot return more than 500 items mathematically",
+                        "To avoid logging impressions to the feedback store",
+                        "Because users only watch 500 shows per year"
+                    ],
+                    "correct_index": 0,
+                    "hint": "Recall the compute tradeoff between lightweight inner-product retrieval and heavy cross-feature ranking.",
+                    "explanation": "Filtering to 500 candidates cuts ranking compute by 30x+, keeping expensive cross-feature scoring within strict tail-latency SLOs."
+                },
                 "stats": {"rank": "40 rows"},
             },
             {
                 "name": "Cold start",
                 "tag": "CONCEPT",
-                "title": "Handling brand-new users and newly released shows",
+                "title": "Bootstrapping brand-new releases and new viewers",
                 "body": [
-                    "New titles have zero interaction logs, and new accounts lack watch history. Content features (cast, synopsis embeddings, trailer tags) bridge the gap.",
-                    "Controlled exploration (bandits) allocates small traffic slices to fresh titles to gather unbiased feedback."
+                    "Newly dropped shows have zero watch logs, and brand-new subscribers lack history.",
+                    "Content-based embeddings (synopsis text, trailer frames, cast graphs) plus contextual bandits explore small traffic slices safely."
                 ],
-                "key": "Content-based embeddings plus exploration bandits solve cold start without waiting weeks for logs.",
-                "interview": "Mention separate warm-item and cold-item candidate generators merged before ranking.",
+                "key": "Content features and bandit exploration avoid starvation for new titles.",
+                "interview": "Describe separate warm-item and cold-item candidate generators merged before ranking.",
                 "stats": {},
             },
             {
-                "name": "Serving",
-                "tag": "RECAP",
-                "title": "Page assembly, diversity, and feedback loop",
+                "name": "Diversity",
+                "tag": "SYSTEM",
+                "title": "Slate assembly and row-level diversity constraints",
                 "body": [
-                    "A final re-ranker enforces row diversity (avoiding five identical crime thrillers in row 1) and selects personalized artwork.",
-                    "Impression and playback events stream back into feature stores and offline A/B evaluation."
+                    "Even if a viewer loves sci-fi thrillers, filling 10 rows with near-identical movies hurts discovery.",
+                    "A re-ranker applies Maximal Marginal Relevance (MMR) or submodular rules to balance genres, fresh drops, and continue-watching."
                 ],
-                "key": "End-to-end systems close the loop: retrieval -> ranking -> diversity re-ranking -> telemetry.",
-                "interview": "Tie offline AUC/NDCG improvements back to online A/B guardrails like stream starts and churn.",
+                "key": "Greedy top-K pointwise sorting ignores overlap; listwise re-ranking optimizes the full homepage slate.",
+                "stats": {},
+            },
+            {
+                "name": "Artwork",
+                "tag": "CONCEPT",
+                "title": "Contextual thumbnail personalization",
+                "body": [
+                    "One movie often has multiple artwork stills emphasizing comedy, romance, or action.",
+                    "Contextual bandits match thumbnail art to each viewer's affinity without misrepresenting the title."
+                ],
+                "key": "Presentation and explanation (why you see a show) strongly shape user trust and click-through.",
+                "stats": {},
+            },
+            {
+                "name": "Serving SLO",
+                "tag": "SYSTEM",
+                "title": "Precomputation fallbacks keep latency under 200 ms",
+                "body": [
+                    "If downstream ranking services spike under peak evening load, edge caches serve precomputed tier-1 slates seamlessly.",
+                    "Shadow deploys and canary rollouts measure online p99 latency alongside offline NDCG."
+                ],
+                "key": "Graceful degradation guarantees the homepage renders fast even when a deep scorer times out.",
                 "stats": {"lat": "140 ms"},
+            },
+            {
+                "name": "Feedback",
+                "tag": "RECAP",
+                "title": "Closing the loop: telemetry to offline/online eval",
+                "body": [
+                    "Impressions, scrolls, and playback durations stream into event logs, refreshing user vectors and training datasets daily.",
+                    "Every architectural change must move online guardrails like stream starts and long-term retention—not just offline AUC."
+                ],
+                "key": "End-to-end RecSys closes the loop: retrieval -> ranking -> diversity -> serving -> telemetry.",
+                "interview": "Always contrast offline NDCG@K against online A/B retention and calibration checks.",
+                "stats": {},
+            },
+        ],
+    },
+    "regularization-l1-l2-ridge-lasso": {
+        "summary": "Prevent overfitting and tame large weights with Ridge (L2) and Lasso (L1) regularization penalties.",
+        "family": "scatter",
+        "view_box": "0 0 920 460",
+        "mobile_view_box": "0 0 400 472",
+        "legend": False,
+        "chips": [["l2", "Ridge (L2)"], ["l1", "Lasso (L1)"], ["lam", "Lambda"], ["nz", "Sparsity"]],
+        "learn": [
+            ["Why unregularized high-degree fits memorize training noise", 1],
+            ["How adding a weight-norm penalty biases parameters gently toward zero", 3],
+            ["Why Ridge (L2) shrinks weights proportionally while Lasso (L1) zeros them out", 5],
+            ["How cross-validation selects regularization strength lambda", 7],
+            ["How Ridge and Lasso compare in scikit-learn", 8],
+        ],
+        "steps": [
+            {
+                "name": "Overfitting",
+                "tag": "PROBLEM",
+                "title": "When flexible weights chase noisy wiggles",
+                "body": [
+                    "Given noisy observations and correlated features, unregularized OLS can explode opposing coefficients (e.g. <code>w1 = +950, w2 = -948</code>) just to shave training MSE.",
+                    "Train error drops near zero while validation error spikes sharply."
+                ],
+                "key": "Wildly large cancelling weights are a classic symptom of variance / overfitting.",
+                "stats": {"l2": "Off"},
+            },
+            {
+                "name": "Bias-variance",
+                "tag": "CONCEPT",
+                "title": "Trading tiny bias for huge variance reduction",
+                "body": [
+                    "Instead of changing the data, we penalize model complexity inside the training objective.",
+                    "Constrain weight magnitude slightly so tiny noisy fluctuations in <code>x</code> cannot swing predictions wildly."
+                ],
+                "key": "Regularization dampens sensitivity to noisy or collinear input features.",
+                "stats": {},
+            },
+            {
+                "name": "Objective",
+                "tag": "MATH",
+                "title": "Adding a norm penalty weighted by lambda",
+                "body": [
+                    "We minimize <code>Loss = MSE(w, b) + lambda * Penalty(w)</code>. Notice bias <code>b</code> is left unpenalized.",
+                    "Hyperparameter <code>lambda</code> controls how aggressively we compress weight magnitudes."
+                ],
+                "key": "Leave intercept b unpenalized so predictions can still shift freely to the target mean.",
+                "stats": {"lam": "0.1 -> 10"},
+            },
+            {
+                "name": "Ridge (L2)",
+                "tag": "MATH",
+                "title": "Squared weight penalty shrinks collinear features together",
+                "body": [
+                    "Ridge regression adds <code>lambda * sum(w_j^2)</code>. Its closed-form becomes <code>(X^T X + lambda * I)^(-1) X^T y</code>.",
+                    "Adding <code>lambda * I</code> guarantees the matrix is invertible even when columns are perfectly correlated."
+                ],
+                "key": "L2 pulls all coefficients smoothly toward zero and splits weight evenly across correlated features.",
+                "stats": {"l2": "Dense small w"},
+            },
+            {
+                "name": "Lasso (L1)",
+                "tag": "MATH",
+                "title": "Absolute-value penalty snaps weak features to exact zero",
+                "body": [
+                    "Lasso adds <code>lambda * sum(|w_j|)</code>. Geometrically, the diamond L1 constraint ball has sharp corners on the coordinate axes.",
+                    "MSE level contours tend to hit those corners first, zeroing out redundant weights cleanly."
+                ],
+                "key": "L1 performs automatic feature selection by driving irrelevant coefficients to exact 0.",
+                "stats": {"l1": "Sparse", "nz": "Top features"},
+            },
+            {
+                "name": "Comparison",
+                "tag": "CONCEPT",
+                "title": "Geometric intuition: circle (L2) vs. diamond (L1)",
+                "body": [
+                    "Every point on a smooth L2 circle has non-zero coordinates almost everywhere; L2 shrinks fast when weights are large, slowly near zero.",
+                    "L1 applies a constant gradient magnitude <code>lambda</code> all the way down to zero, snapping small weights off."
+                ],
+                "key": "Choose Ridge when many small features matter; choose Lasso when only a sparse subset drives signal.",
+                "exercise": {
+                    "kind": "mcq",
+                    "prompt": "You have 1,000 noisy features, only 12 of which truly predict house price, and want the model to discard irrelevant columns cleanly. Which penalty helps most?",
+                    "options": [
+                        "Lasso (L1) because its diamond constraint corners drive weak weights to exact zero",
+                        "OLS (lambda = 0) to maximize training R^2",
+                        "Penalizing only the bias term b instead of w",
+                        "Increasing the learning rate without changing the loss"
+                    ],
+                    "correct_index": 0,
+                    "hint": "Recall which norm yields exact sparsity at axis corners.",
+                    "explanation": "L1 regularization has corners aligned with coordinate axes, producing exact-zero weights for irrelevant features."
+                },
+                "stats": {},
+            },
+            {
+                "name": "Scaling rule",
+                "tag": "SYSTEM",
+                "title": "Why you MUST standardize features before Ridge or Lasso",
+                "body": [
+                    "Measuring size in square feet vs. square meters scales <code>w</code> by 10x—even though the physical relationship is identical.",
+                    "If you skip standardization, penalty <code>lambda * w^2</code> punishes tiny-scale features unfairly."
+                ],
+                "key": "Always wrap Ridge/Lasso with StandardScaler inside a cross-validation pipeline.",
+                "interview": "Fit StandardScaler on each training fold separately—never fit on train+val before splitting.",
+                "stats": {},
+            },
+            {
+                "name": "ElasticNet",
+                "tag": "SYSTEM",
+                "title": "Combining L1 and L2 for correlated feature groups",
+                "body": [
+                    "If two useful features are highly correlated, pure Lasso picks one arbitrarily and zeroes the other.",
+                    "ElasticNet adds <code>alpha * L1 + (1 - alpha) * L2</code> to get both sparsity and grouped stability."
+                ],
+                "key": "ElasticNet captures L1 sparsity while retaining L2 grouping for correlated predictors.",
+                "stats": {},
+            },
+            {
+                "name": "Code idea",
+                "tag": "CODE",
+                "title": "Pipeline with StandardScaler and Ridge/Lasso",
+                "body": [
+                    "Wrapping preprocessing inside <code>make_pipeline</code> prevents validation leakage automatically during k-fold CV.",
+                    "Inspect <code>coef_</code> afterward to verify which features Lasso kept vs. zeroed out."
+                ],
+                "code": {
+                    "language": "python",
+                    "title": "regularized_pipeline.py",
+                    "snippet": "from sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import RidgeCV, LassoCV\n\nridge = make_pipeline(StandardScaler(), RidgeCV(alphas=[0.1, 1.0, 10.0]))\nlasso = make_pipeline(StandardScaler(), LassoCV(cv=5, random_state=42))\nridge.fit(X_train, y_train)\nlasso.fit(X_train, y_train)"
+                },
+                "key": "Fit scalers inside scikit-learn Pipelines so CV folds never leak test statistics.",
+                "stats": {},
+            },
+            {
+                "name": "Recap",
+                "tag": "RECAP",
+                "title": "Production checklist for linear regularization",
+                "body": [
+                    "Standardize numeric features, tune <code>lambda</code> on held-out folds via log-spaced grid search, and inspect non-zero weights.",
+                    "Compare validation error against unregularized OLS to confirm overfitting variance actually dropped."
+                ],
+                "key": "L2 stabilizes weights smoothly; L1 compresses weak weights to exact zero; ElasticNet blends both.",
+                "stats": {},
             },
         ],
     },
@@ -686,9 +955,9 @@ def build_curriculum_records(glossary_records: list[dict]) -> list[dict]:
                         steps.append({**s, "svg": d_svg, "svgM": m_svg, "hide": hides})
                     payload = {
                         "summary": spec["summary"],
-                        "view_box": "0 0 920 460",
-                        "mobile_view_box": "0 0 400 472",
-                        "legend": False if spec["family"] == "scatter" else [["var(--vio)", "request path"], ["var(--ok)", "data / signals"], ["var(--acc)", "ranking / output"]],
+                        "view_box": spec.get("view_box", "0 0 920 460"),
+                        "mobile_view_box": spec.get("mobile_view_box", "0 0 400 472"),
+                        "legend": spec["legend"] if "legend" in spec else (False if spec["family"] == "scatter" else [["var(--vio)", "request path"], ["var(--ok)", "data / signals"], ["var(--acc)", "ranking / output"]]),
                         "chips": spec["chips"],
                         "learn_checkpoints": spec["learn"],
                         "steps": steps,

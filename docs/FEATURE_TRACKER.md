@@ -21,3 +21,6 @@
 | F15 | AI Concept Tutor & Interview Drill (`/ai-tutor` + Lesson Drawer) | Extension | Complete | Complete | Complete | Complete | Complete | Passed | `VERIFIED` |
 | F16 | Background Job Runner & Execution History (`/history`) | Extension | Complete | Complete | Complete | Complete | Complete | Passed | `VERIFIED` |
 | F17 | Configurable Provider Integrations (`/integrations`) | Extension | Complete | Complete | Complete | Complete | Complete | Passed | `VERIFIED` |
+| F18 | Lesson Screen Responsive 3-Pane / Tablet / Mobile Fixed-Bottom Upgrade | Phase 2 Spec | Complete | Complete | Complete | N/A | N/A | Passed | `VERIFIED` |
+| F19 | Code Presentation Blocks (`<code>` pills + `.code-block` Copy Action) | Phase 2 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F20 | Interactive Lesson Exercises (`POST /exercise/check`, `GET /exercise/attempts`) | Phase 2 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |

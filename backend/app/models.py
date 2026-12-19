@@ -173,3 +173,15 @@ class IntegrationConfig(Base):
     endpoint_url: Mapped[str] = mapped_column(String(300), default="", nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ExerciseAttempt(Base):
+    __tablename__ = "exercise_attempts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    lesson_slug: Mapped[str] = mapped_column(String(160), index=True, nullable=False)
+    step_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    selected_answer: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_correct: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

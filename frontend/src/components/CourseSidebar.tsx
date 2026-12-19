@@ -61,7 +61,7 @@ export function CourseSidebar({
 
   return (
     <aside className={`sidebar-box ${drawer ? "drawer" : "desktop-only"}`}>
-      <div className="search">
+      <div className="search" style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <input
           type="text"
           placeholder="Search (e.g. XGBoost)"
@@ -69,6 +69,17 @@ export function CourseSidebar({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {drawer && onNavigate && (
+          <button
+            type="button"
+            className="btn ghost small"
+            aria-label="Close course menu"
+            onClick={onNavigate}
+            style={{ padding: "5px 9px", borderRadius: 8 }}
+          >
+            ×
+          </button>
+        )}
       </div>
 
       <div

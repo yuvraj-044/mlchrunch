@@ -104,3 +104,16 @@ class ExecutionJobOut(BaseModel):
     error_message: Optional[str]
     created_at: datetime
     completed_at: Optional[datetime]
+
+
+class ExerciseCheckRequest(BaseModel):
+    step_index: int = Field(ge=0, le=50)
+    selected_index: Optional[int] = Field(default=None, ge=0, le=20)
+    text_answer: Optional[str] = Field(default=None, max_length=255)
+
+
+class ExerciseCheckResponse(BaseModel):
+    correct: bool
+    expected_index: Optional[int] = None
+    explanation: str
+    saved: bool = False

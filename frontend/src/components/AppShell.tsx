@@ -43,6 +43,7 @@ export function AppShell({
   const [authOpen, setAuthOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const doneSlugs = useProgressSlugs();
 
@@ -147,15 +148,58 @@ export function AppShell({
           <Link href="/glossary" className={`nav-pill ${pathname.startsWith("/glossary") ? "active" : ""}`}>
             Glossary
           </Link>
-          <Link href="/workspace" className={`nav-pill ${pathname.startsWith("/workspace") ? "active" : ""}`}>
-            Workspace
-          </Link>
-          <Link href="/ai-tutor" className={`nav-pill ${pathname.startsWith("/ai-tutor") ? "active" : ""}`}>
-            AI Tutor
-          </Link>
-          <Link href="/history" className={`nav-pill ${pathname.startsWith("/history") ? "active" : ""}`}>
-            History
-          </Link>
+          <div style={{ position: "relative" }}>
+            <button
+              type="button"
+              className={`nav-pill ${
+                ["/workspace", "/ai-tutor", "/history", "/integrations", "/settings"].some((p) => pathname.startsWith(p))
+                  ? "active"
+                  : ""
+              }`}
+              style={{ background: toolsOpen ? "var(--panel2)" : "transparent", cursor: "pointer", fontFamily: "var(--mono)" }}
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen((v) => !v)}
+            >
+              Tools ▾
+            </button>
+            {toolsOpen && (
+              <div
+                role="menu"
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: "calc(100% + 8px)",
+                  width: 190,
+                  background: "var(--panel)",
+                  border: "1.5px solid var(--ink)",
+                  borderRadius: 12,
+                  boxShadow: "var(--shadow)",
+                  padding: 8,
+                  zIndex: 90,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                  fontSize: 12,
+                }}
+              >
+                <Link href="/workspace" onClick={() => setToolsOpen(false)} style={{ padding: "5px 8px", borderRadius: 6 }}>
+                  Workspace &amp; Datasets
+                </Link>
+                <Link href="/ai-tutor" onClick={() => setToolsOpen(false)} style={{ padding: "5px 8px", borderRadius: 6 }}>
+                  AI Tutor
+                </Link>
+                <Link href="/history" onClick={() => setToolsOpen(false)} style={{ padding: "5px 8px", borderRadius: 6 }}>
+                  Execution History
+                </Link>
+                <Link href="/integrations" onClick={() => setToolsOpen(false)} style={{ padding: "5px 8px", borderRadius: 6 }}>
+                  Integrations
+                </Link>
+                <Link href="/settings" onClick={() => setToolsOpen(false)} style={{ padding: "5px 8px", borderRadius: 6 }}>
+                  Settings
+                </Link>
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="sp" />
@@ -163,7 +207,7 @@ export function AppShell({
         <div className="hright">
           <div className="ppill" title={`${doneSlugs.length} of ${totalLessons} lessons complete`}>
             <span>
-              {doneSlugs.length} / {totalLessons} lessons
+              {doneSlugs.length} / {totalLessons} <span className="plbl">lessons</span>
             </span>
             <div className="ptrack" role="progressbar" aria-valuemin={0} aria-valuemax={totalLessons} aria-valuenow={doneSlugs.length}>
               <div className="pfill" style={{ width: `${pct}%` }} />

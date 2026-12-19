@@ -119,3 +119,16 @@ create policy "Users manage own files" on public.uploaded_files for all using (a
 create policy "Users manage own notes" on public.lesson_notes for all using (auth.uid() = user_id);
 create policy "Users manage own jobs" on public.execution_jobs for all using (auth.uid() = user_id);
 create policy "Users manage own integrations" on public.integration_configs for all using (auth.uid() = user_id);
+
+create table if not exists public.exercise_attempts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  lesson_slug text not null,
+  step_index integer not null,
+  selected_answer text not null,
+  is_correct boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.exercise_attempts enable row level security;
+create policy "Users manage own exercise attempts" on public.exercise_attempts for all using (auth.uid() = user_id);
