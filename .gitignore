@@ -21,4 +21,6 @@ frontend/test-results/
 .env.local
 backend/.env
 frontend/.env.local
+frontend/tsconfig.tsbuildinfo
+*.tsbuildinfo
 *.log
