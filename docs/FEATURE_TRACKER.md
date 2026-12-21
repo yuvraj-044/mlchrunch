@@ -32,3 +32,4 @@
 | F26 | Branded 404 Page (`not-found.tsx`), `/learn/welcome` Redirect & Strict API 404 Validation | Phase 5 Spec | Complete | Complete | Complete | N/A | N/A | Passed | `VERIFIED` |
 | F27 | Real Topic/Subtopic Progress Rollups, Last-Visited Step Persistence & Resume Dashboard | Phase 6 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
 | F28 | User-Scoped Account Isolation (`OWNER_KEY` + Sign-Out Cache Wipe) & End-to-End Learning Flow | Phase 6 Spec | Complete | Complete | Complete | Complete | N/A | Passed | `VERIFIED` |
+| F29 | Modular Lesson Screen Rebuild (`components/lesson/*`, `text` Exercises, Collapsible Summary, Loading/Error Boundaries) | Rebuild Spec | Complete | Complete | Complete | Complete | Complete | Passed | `VERIFIED` |
